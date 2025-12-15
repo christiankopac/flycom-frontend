@@ -75,18 +75,22 @@ watch(() => props.selectedFeature, updateFeatureInfoPosition, { immediate: true 
 
 // Set up map view change listener
 let viewChangeHandler: (() => void) | null = null;
-watch(() => mapViewerRef.value?.map, (map) => {
-  // Remove old listener
-  if (viewChangeHandler && mapViewerRef.value?.map) {
-    mapViewerRef.value.map.getView().un('change', viewChangeHandler);
-  }
-  
-  // Add new listener
-  if (map) {
-    viewChangeHandler = updateFeatureInfoPosition;
-    map.getView().on('change', viewChangeHandler);
-  }
-}, { immediate: true });
+watch(
+  () => mapViewerRef.value?.map,
+  (map) => {
+    // Remove old listener
+    if (viewChangeHandler && mapViewerRef.value?.map) {
+      mapViewerRef.value.map.getView().un('change', viewChangeHandler);
+    }
+
+    // Add new listener
+    if (map) {
+      viewChangeHandler = updateFeatureInfoPosition;
+      map.getView().on('change', viewChangeHandler);
+    }
+  },
+  { immediate: true }
+);
 
 onUnmounted(() => {
   if (viewChangeHandler && mapViewerRef.value?.map) {

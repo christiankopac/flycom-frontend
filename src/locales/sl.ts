@@ -52,4 +52,3 @@ export default {
     noData: 'Ni podatkov na voljo',
   },
 };
-

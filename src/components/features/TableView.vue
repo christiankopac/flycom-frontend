@@ -20,17 +20,23 @@
         >
           <td>{{ feature.properties.name || $t('feature.notAvailable') }}</td>
           <td>
-            <Badge :variant="(feature.geometry.type.toLowerCase() as 'point' | 'polygon')">
+            <Badge :variant="feature.geometry.type.toLowerCase() as 'point' | 'polygon'">
               {{ feature.geometry.type }}
             </Badge>
           </td>
-          <td>{{ feature.properties.height || feature.properties.altitude || $t('feature.notAvailable') }}</td>
+          <td>
+            {{
+              feature.properties.height || feature.properties.altitude || $t('feature.notAvailable')
+            }}
+          </td>
           <td>
             <span v-if="feature.geometry.type === 'Point'">
               {{ feature.geometry.coordinates[0].toFixed(6) }},
               {{ feature.geometry.coordinates[1].toFixed(6) }}
             </span>
-            <span v-else> {{ feature.geometry.coordinates[0].length - 1 }} {{ $t('table.vertices') }} </span>
+            <span v-else>
+              {{ feature.geometry.coordinates[0].length - 1 }} {{ $t('table.vertices') }}
+            </span>
           </td>
           <td>
             <Button

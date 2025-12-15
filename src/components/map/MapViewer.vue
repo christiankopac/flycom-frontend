@@ -39,7 +39,19 @@ const props = withDefaults(defineProps<Props>(), {
   selectedFeature: null,
 });
 
-const { map, loadFeatures, addFeature, fitToFeatures, enableLocationSelection, disableLocationSelection, showTemporaryLocation, clearTemporaryLocation, setSelectedFeatureId, getFeaturePixelPosition, resetView } = useMap('map');
+const {
+  map,
+  loadFeatures,
+  addFeature,
+  fitToFeatures,
+  enableLocationSelection,
+  disableLocationSelection,
+  showTemporaryLocation,
+  clearTemporaryLocation,
+  setSelectedFeatureId,
+  getFeaturePixelPosition,
+  resetView,
+} = useMap('map');
 
 let currentClickHandler: ((event: MapBrowserEvent<UIEvent>) => void) | null = null;
 

@@ -24,6 +24,7 @@ export default tseslint.config(
         clearInterval: 'readonly',
         UIEvent: 'readonly',
         MouseEvent: 'readonly',
+        KeyboardEvent: 'readonly',
         FocusEvent: 'readonly',
         Event: 'readonly',
         console: 'readonly',
@@ -58,13 +59,6 @@ export default tseslint.config(
     },
   },
   {
-    ignores: [
-      'dist',
-      'node_modules',
-      '*.config.js',
-      '*.config.ts',
-      'pnpm-lock.yaml',
-    ],
+    ignores: ['dist', 'node_modules', '*.config.js', '*.config.ts', 'pnpm-lock.yaml'],
   }
 );
-
