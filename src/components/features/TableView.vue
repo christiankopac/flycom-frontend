@@ -3,11 +3,11 @@
     <table class="features-table">
       <thead>
         <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Height/Altitude (m)</th>
-          <th>Coordinates</th>
-          <th>Actions</th>
+          <th>{{ $t('table.name') }}</th>
+          <th>{{ $t('table.type') }}</th>
+          <th>{{ $t('table.heightAltitude') }}</th>
+          <th>{{ $t('table.coordinates') }}</th>
+          <th>{{ $t('table.actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -18,19 +18,19 @@
           :class="{ selected: selectedFeature?.id === feature.id }"
           @click="$emit('select', feature)"
         >
-          <td>{{ feature.properties.name || 'N/A' }}</td>
+          <td>{{ feature.properties.name || $t('feature.notAvailable') }}</td>
           <td>
             <Badge :variant="(feature.geometry.type.toLowerCase() as 'point' | 'polygon')">
               {{ feature.geometry.type }}
             </Badge>
           </td>
-          <td>{{ feature.properties.height || feature.properties.altitude || 'N/A' }}</td>
+          <td>{{ feature.properties.height || feature.properties.altitude || $t('feature.notAvailable') }}</td>
           <td>
             <span v-if="feature.geometry.type === 'Point'">
               {{ feature.geometry.coordinates[0].toFixed(6) }},
               {{ feature.geometry.coordinates[1].toFixed(6) }}
             </span>
-            <span v-else> {{ feature.geometry.coordinates[0].length - 1 }} vertices </span>
+            <span v-else> {{ feature.geometry.coordinates[0].length - 1 }} {{ $t('table.vertices') }} </span>
           </td>
           <td>
             <Button
@@ -38,7 +38,7 @@
               size="sm"
               @click.stop="$emit('select', feature)"
             >
-              View Details
+              {{ $t('table.viewDetails') }}
             </Button>
           </td>
         </tr>
@@ -46,7 +46,7 @@
     </table>
     <EmptyState
       v-if="features.length === 0"
-      message="No features available"
+      :message="$t('table.noFeatures')"
     />
   </div>
 </template>

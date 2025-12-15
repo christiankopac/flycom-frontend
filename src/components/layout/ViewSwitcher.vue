@@ -4,7 +4,7 @@
       :active="currentView === 'map'"
       variant="secondary"
       size="md"
-      aria-label="Switch to map view"
+      :aria-label="$t('views.switchToMap')"
       :aria-pressed="currentView === 'map'"
       @click="$emit('switch', 'map')"
     >
@@ -14,7 +14,7 @@
       :active="currentView === 'table'"
       variant="secondary"
       size="md"
-      aria-label="Switch to table view"
+      :aria-label="$t('views.switchToTable')"
       :aria-pressed="currentView === 'table'"
       @click="$emit('switch', 'table')"
     >

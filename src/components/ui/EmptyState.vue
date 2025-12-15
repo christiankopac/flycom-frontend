@@ -1,7 +1,7 @@
 <template>
   <div class="empty-state">
     <slot>
-      <p>{{ message }}</p>
+      <p>{{ message || $t('empty.noData') }}</p>
     </slot>
   </div>
 </template>
@@ -12,7 +12,7 @@ interface Props {
 }
 
 withDefaults(defineProps<Props>(), {
-  message: 'No data available',
+  message: undefined,
 });
 </script>
 

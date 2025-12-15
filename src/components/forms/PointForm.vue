@@ -1,16 +1,16 @@
 <template>
   <div class="point-form">
-    <h3>Add New Point</h3>
+    <h3>{{ $t('form.addNewPoint') }}</h3>
     <form @submit.prevent="handleSubmit">
       <div class="form-group">
-        <label for="name">Name *</label>
+        <label for="name">{{ $t('form.name') }} *</label>
         <input
           id="name"
           v-model="formData.name"
           type="text"
           required
           :maxlength="maxNameLength"
-          placeholder="Enter point name"
+          :placeholder="$t('form.namePlaceholder')"
           :class="{ error: errors.name }"
           @blur="validateName"
         >
@@ -20,14 +20,14 @@
         >{{ errors.name }}</span>
       </div>
       <div class="form-group">
-        <label for="altitude">Altitude (m) *</label>
+        <label for="altitude">{{ $t('form.altitude') }} *</label>
         <input
           id="altitude"
           v-model.number="formData.altitude"
           type="number"
           required
           step="0.1"
-          placeholder="Enter altitude"
+          :placeholder="$t('form.altitudePlaceholder')"
           :class="{ error: errors.altitude }"
           @blur="validateAltitude"
         >
@@ -37,7 +37,7 @@
         >{{ errors.altitude }}</span>
       </div>
       <div class="form-group">
-        <label>Location *</label>
+        <label>{{ $t('form.location') }} *</label>
         <div class="location-selector">
           <Button
             type="button"
@@ -47,13 +47,13 @@
             class="location-btn"
             @click="enableLocationSelection"
           >
-            {{ isSelectingLocation ? 'Click on map to select location' : 'Select Location on Map' }}
+            {{ isSelectingLocation ? $t('form.selectingLocation') : $t('form.selectLocation') }}
           </Button>
           <div
             v-if="formData.coordinates"
             class="coordinates-display"
           >
-            <span>Selected: {{ formData.coordinates[0].toFixed(6) }},
+            <span>{{ $t('form.selected') }}: {{ formData.coordinates[0].toFixed(6) }},
               {{ formData.coordinates[1].toFixed(6) }}</span>
             <Button
               type="button"
@@ -61,7 +61,7 @@
               size="sm"
               @click="clearLocation"
             >
-              Clear
+              {{ $t('form.clear') }}
             </Button>
           </div>
           <span
@@ -76,14 +76,14 @@
           :disabled="!isFormValid"
           variant="primary"
         >
-          Add Point
+          {{ $t('form.addPoint') }}
         </Button>
         <Button
           type="button"
           variant="secondary"
           @click="resetForm"
         >
-          Reset
+          {{ $t('form.reset') }}
         </Button>
       </div>
     </form>
@@ -92,6 +92,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import Button from '../ui/Button.vue';
 import type { PointFormData } from '../../types/geojson';
 
@@ -110,6 +111,7 @@ const emit = defineEmits<{
   clearLocation: [];
 }>();
 
+const { t } = useI18n();
 const maxNameLength = 255;
 const MIN_ALTITUDE = -500; // Dead Sea is about -430m, so -500m is a safe lower bound
 const MAX_ALTITUDE = 30000; // Stratosphere/upper atmosphere limit for practical purposes
@@ -142,9 +144,9 @@ const isSelectingLocation = ref(false);
 
 const validateName = (): void => {
   if (!formData.value.name || formData.value.name.trim() === '') {
-    errors.value.name = 'Name is required';
+    errors.value.name = t('form.nameRequired');
   } else if (formData.value.name.length > maxNameLength) {
-    errors.value.name = `Name must be no more than ${maxNameLength} characters`;
+    errors.value.name = t('form.nameMaxLength', { max: maxNameLength });
   } else {
     errors.value.name = '';
   }
@@ -152,15 +154,15 @@ const validateName = (): void => {
 
 const validateAltitude = (): void => {
   if (formData.value.altitude === null || formData.value.altitude === undefined) {
-    errors.value.altitude = 'Altitude is required';
+    errors.value.altitude = t('form.altitudeRequired');
   } else if (isNaN(Number(formData.value.altitude))) {
-    errors.value.altitude = 'Altitude must be a valid number';
+    errors.value.altitude = t('form.altitudeInvalid');
   } else {
     const altitude = Number(formData.value.altitude);
     if (altitude < MIN_ALTITUDE) {
-      errors.value.altitude = `Altitude must be at least ${MIN_ALTITUDE}m (lowest point on Earth is ~-430m)`;
+      errors.value.altitude = t('form.altitudeMin', { min: MIN_ALTITUDE });
     } else if (altitude > MAX_ALTITUDE) {
-      errors.value.altitude = `Altitude must be at most ${MAX_ALTITUDE}m (stratosphere limit)`;
+      errors.value.altitude = t('form.altitudeMax', { max: MAX_ALTITUDE });
     } else {
       errors.value.altitude = '';
     }
@@ -169,7 +171,7 @@ const validateAltitude = (): void => {
 
 const validateLocation = (): void => {
   if (formData.value.coordinates === null) {
-    errors.value.location = 'Location is required';
+    errors.value.location = t('form.locationRequired');
   } else {
     errors.value.location = '';
   }

@@ -14,7 +14,8 @@
   "dependencies": {
     "oh-vue-icons": "1.0.0-rc3",
     "ol": "^9.0.0",
-    "vue": "^3.4.0"
+    "vue": "^3.4.0",
+    "vue-i18n": "^11.2.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
