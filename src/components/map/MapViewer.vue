@@ -6,9 +6,8 @@
 </template>
 
 <script setup lang="ts">
-import { watch, onMounted, nextTick, type Ref } from 'vue';
+import { watch, onMounted, nextTick } from 'vue';
 import { toLonLat } from 'ol/proj';
-import type Map from 'ol/Map';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
 import { useMap } from '../../composables/useMap';
 import type { GeoJSONFeature } from '../../types/geojson';
@@ -17,14 +16,18 @@ interface Props {
   features: GeoJSONFeature[];
   onFeatureClick?: ((feature: GeoJSONFeature) => void) | null;
   onMapClick?: ((coordinates: [number, number]) => void) | null;
+  locationSelectionEnabled?: boolean;
+  selectedFeature?: GeoJSONFeature | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   onFeatureClick: null,
   onMapClick: null,
+  locationSelectionEnabled: false,
+  selectedFeature: null,
 });
 
-const { map, loadFeatures, addFeature, fitToFeatures } = useMap('map');
+const { map, loadFeatures, addFeature, fitToFeatures, enableLocationSelection, disableLocationSelection, showTemporaryLocation, clearTemporaryLocation, setSelectedFeatureId, getFeaturePixelPosition } = useMap('map');
 
 let currentClickHandler: ((event: MapBrowserEvent<UIEvent>) => void) | null = null;
 
@@ -81,12 +84,44 @@ watch(
   { deep: true }
 );
 
-// Watch for click handler changes
+// Watch for selected feature changes
+watch(
+  () => props.selectedFeature,
+  (selectedFeature) => {
+    setSelectedFeatureId(selectedFeature?.id ?? null);
+  },
+  { immediate: true }
+);
+
+// Watch for click handler changes (only when location selection is not enabled)
 watch([() => props.onFeatureClick, () => props.onMapClick], () => {
-  if (map.value) {
+  if (map.value && !props.locationSelectionEnabled) {
     setupMapClickHandler();
   }
 });
+
+// Watch for location selection enabled/disabled
+watch(
+  () => props.locationSelectionEnabled,
+  (enabled) => {
+    if (enabled && props.onMapClick) {
+      // Remove regular click handler
+      if (currentClickHandler && map.value) {
+        map.value.un('singleclick', currentClickHandler);
+        currentClickHandler = null;
+      }
+      // Enable location selection with temporary marker
+      enableLocationSelection(props.onMapClick);
+    } else {
+      // Disable location selection
+      disableLocationSelection();
+      // Re-enable regular click handler
+      if (map.value) {
+        setupMapClickHandler();
+      }
+    }
+  }
+);
 
 // Expose methods
 defineExpose({
@@ -96,6 +131,9 @@ defineExpose({
       addFeature(feature);
     }
   },
+  showTemporaryLocation,
+  clearTemporaryLocation,
+  getFeaturePixelPosition,
 });
 </script>
 

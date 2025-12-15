@@ -8,7 +8,8 @@ import OSM from 'ol/source/OSM';
 import { fromLonLat, toLonLat } from 'ol/proj';
 import { GeoJSON } from 'ol/format';
 import { Style, Circle, Fill, Stroke, Text } from 'ol/style';
-import type { Feature } from 'ol';
+import Point from 'ol/geom/Point';
+import { Feature } from 'ol';
 import type { Geometry } from 'ol/geom';
 import type { FeatureLike } from 'ol/Feature';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
@@ -19,8 +20,14 @@ export function useMap(mapContainerId: string) {
   const vectorSource: Ref<VectorSource<Feature<Geometry>> | null> = ref(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vectorLayer: Ref<VectorLayer<any> | null> = ref(null);
+  // Temporary location marker for location selection
+  const tempLocationSource: Ref<VectorSource<Feature<Geometry>> | null> = ref(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tempLocationLayer: Ref<VectorLayer<any> | null> = ref(null);
   const clickCoordinate: Ref<[number, number] | null> = ref(null);
   const mapClickHandler: Ref<((event: MapBrowserEvent<UIEvent>) => void) | null> = ref(null);
+  const pointerMoveHandler: Ref<((event: MapBrowserEvent<UIEvent>) => void) | null> = ref(null);
+  const selectedFeatureId: Ref<string | number | null> = ref(null);
 
   onMounted(() => {
     // Create vector source for features
@@ -42,36 +49,62 @@ export function useMap(mapContainerId: string) {
 
         const props = olFeature.getProperties();
         const featureType = props.type || (geometry.getType() === 'Point' ? 'Point' : 'Polygon');
+        const featureId = props.id;
+        const isSelected =
+          selectedFeatureId.value !== null && featureId === selectedFeatureId.value;
 
         if (featureType === 'Point') {
           return new Style({
             image: new Circle({
-              radius: 8,
-              fill: new Fill({ color: '#3399CC' }),
-              stroke: new Stroke({ color: '#fff', width: 2 }),
+              radius: isSelected ? 12 : 8,
+              fill: new Fill({ color: isSelected ? 'rgba(255, 255, 255, 0.3)' : '#000000' }),
+              stroke: new Stroke({
+                color: isSelected ? '#ffffff' : '#ffffff',
+                width: isSelected ? 3 : 2,
+              }),
             }),
             text: new Text({
               text: (props.name as string) || '',
-              offsetY: -15,
-              fill: new Fill({ color: '#000' }),
-              stroke: new Stroke({ color: '#fff', width: 3 }),
+              offsetY: isSelected ? -18 : -15,
+              fill: new Fill({ color: '#000000' }),
+              stroke: new Stroke({ color: '#ffffff', width: 3 }),
             }),
           });
         } else {
           // Polygon style
           return new Style({
-            fill: new Fill({ color: 'rgba(51, 153, 204, 0.3)' }),
-            stroke: new Stroke({ color: '#3399CC', width: 2 }),
+            fill: new Fill({
+              color: isSelected ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.2)',
+            }),
+            stroke: new Stroke({
+              color: isSelected ? 'rgba(255, 255, 255, 0.7)' : '#000000',
+              width: isSelected ? 3 : 2,
+            }),
             text: new Text({
               text: (props.name as string) || '',
-              fill: new Fill({ color: '#000' }),
-              stroke: new Stroke({ color: '#fff', width: 3 }),
+              fill: new Fill({ color: '#000000' }),
+              stroke: new Stroke({ color: '#ffffff', width: 3 }),
             }),
           });
         }
       },
     });
     vectorLayer.value = layer;
+
+    // Create temporary location marker source and layer
+    const tempSource = new VectorSource<Feature<Geometry>>();
+    tempLocationSource.value = tempSource;
+    const tempLayer = new VectorLayer({
+      source: tempSource,
+      style: new Style({
+        image: new Circle({
+          radius: 12,
+          fill: new Fill({ color: 'rgba(255, 255, 255, 0.8)' }),
+          stroke: new Stroke({ color: '#000000', width: 3 }),
+        }),
+      }),
+    });
+    tempLocationLayer.value = tempLayer;
 
     // Create map
     map.value = new Map({
@@ -83,6 +116,7 @@ export function useMap(mapContainerId: string) {
           }),
         }),
         layer,
+        tempLayer,
       ],
       view: new View({
         center: fromLonLat([13.95, 46.375]),
@@ -181,22 +215,75 @@ export function useMap(mapContainerId: string) {
 
   // Enable/disable map click for location selection
   const enableLocationSelection = (callback: (coordinates: [number, number]) => void): void => {
-    if (!map.value) return;
+    if (!map.value || !tempLocationSource.value) return;
 
-    const handler = (event: MapBrowserEvent<UIEvent>) => {
+    // Show temporary marker on pointer move
+    const pointerHandler = (event: MapBrowserEvent<UIEvent>) => {
+      if (!tempLocationSource.value) return;
+      const coordinate = event.coordinate;
+      const point = new Point(coordinate);
+      const feature = new Feature(point);
+      tempLocationSource.value.clear();
+      tempLocationSource.value.addFeature(feature);
+    };
+
+    // Handle click to select location
+    const clickHandler = (event: MapBrowserEvent<UIEvent>) => {
       const lonLat = toLonLat(event.coordinate) as [number, number];
       clickCoordinate.value = lonLat;
       callback(lonLat);
+      // Keep the marker at the clicked location
+      if (tempLocationSource.value) {
+        const point = new Point(event.coordinate);
+        const feature = new Feature(point);
+        tempLocationSource.value.clear();
+        tempLocationSource.value.addFeature(feature);
+      }
     };
 
-    map.value.on('singleclick', handler);
-    mapClickHandler.value = handler;
+    map.value.on('pointermove', pointerHandler);
+    map.value.on('singleclick', clickHandler);
+    mapClickHandler.value = clickHandler;
+    pointerMoveHandler.value = pointerHandler;
+
+    // Change cursor to crosshair
+    if (map.value.getViewport()) {
+      map.value.getViewport().style.cursor = 'crosshair';
+    }
   };
 
   const disableLocationSelection = (): void => {
-    if (map.value && mapClickHandler.value) {
-      map.value.un('singleclick', mapClickHandler.value);
-      mapClickHandler.value = null;
+    if (map.value) {
+      if (mapClickHandler.value) {
+        map.value.un('singleclick', mapClickHandler.value);
+        mapClickHandler.value = null;
+      }
+      if (pointerMoveHandler.value) {
+        map.value.un('pointermove', pointerMoveHandler.value);
+        pointerMoveHandler.value = null;
+      }
+      // Reset cursor
+      if (map.value.getViewport()) {
+        map.value.getViewport().style.cursor = '';
+      }
+    }
+    // Note: Don't clear the marker here - it should stay visible after selection
+  };
+
+  // Show temporary marker at a specific location (for selected coordinates)
+  const showTemporaryLocation = (coordinates: [number, number]): void => {
+    if (!tempLocationSource.value || !map.value) return;
+    const coordinate = fromLonLat(coordinates);
+    const point = new Point(coordinate);
+    const feature = new Feature(point);
+    tempLocationSource.value.clear();
+    tempLocationSource.value.addFeature(feature);
+  };
+
+  // Clear temporary marker
+  const clearTemporaryLocation = (): void => {
+    if (tempLocationSource.value) {
+      tempLocationSource.value.clear();
     }
   };
 
@@ -214,6 +301,58 @@ export function useMap(mapContainerId: string) {
     }
   };
 
+  // Set selected feature ID to update styling
+  const setSelectedFeatureId = (id: string | number | null): void => {
+    selectedFeatureId.value = id;
+    // Trigger style refresh by changing the layer's style
+    if (vectorLayer.value) {
+      vectorLayer.value.changed();
+    }
+  };
+
+  // Get pixel coordinates of a feature for positioning UI elements
+  const getFeaturePixelPosition = (
+    targetFeature: GeoJSONFeature
+  ): { x: number; y: number } | null => {
+    if (!map.value || !vectorSource.value) return null;
+
+    // Find the corresponding OpenLayers feature
+    const features = vectorSource.value.getFeatures();
+    const foundFeature = features.find((f) => {
+      const props = f.getProperties();
+      return props.id === targetFeature.id || props.originalFeature?.id === targetFeature.id;
+    });
+
+    if (!foundFeature) return null;
+
+    const geometry = foundFeature.getGeometry();
+    if (!geometry) return null;
+
+    let coordinate: number[] | null = null;
+
+    if (geometry.getType() === 'Point') {
+      coordinate = (geometry as Point).getCoordinates();
+    } else if (geometry.getType() === 'Polygon') {
+      // Use the centroid or first coordinate of the polygon
+      const extent = geometry.getExtent();
+      if (extent && extent.length >= 4) {
+        coordinate = [
+          (extent[0]! + extent[2]!) / 2, // center X
+          (extent[1]! + extent[3]!) / 2, // center Y
+        ];
+      }
+    }
+
+    if (!coordinate || coordinate.length < 2) return null;
+
+    // Convert map coordinate to pixel coordinate
+    const pixel = map.value.getPixelFromCoordinate(coordinate);
+    if (!pixel || pixel.length < 2 || pixel[0] === undefined || pixel[1] === undefined) {
+      return null;
+    }
+    return { x: pixel[0], y: pixel[1] };
+  };
+
   return {
     map,
     vectorSource,
@@ -224,6 +363,10 @@ export function useMap(mapContainerId: string) {
     setupClickHandler,
     enableLocationSelection,
     disableLocationSelection,
+    showTemporaryLocation,
+    clearTemporaryLocation,
     fitToFeatures,
+    setSelectedFeatureId,
+    getFeaturePixelPosition,
   };
 }

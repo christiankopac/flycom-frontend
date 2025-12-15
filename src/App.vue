@@ -15,6 +15,7 @@
           @submit="handleAddPoint"
           @enable-location-selection="handleEnableLocationSelection"
           @disable-location-selection="handleDisableLocationSelection"
+          @clear-location="handleClearLocation"
         />
       </div>
 
@@ -82,6 +83,10 @@ const handleMapClick = (coordinates: [number, number]): void => {
   if (locationSelection.isEnabled.value && pointFormRef.value) {
     pointFormRef.value.setLocation(coordinates);
     locationSelection.disable();
+    // Show the temporary marker at the selected location
+    if (mapViewRef.value) {
+      mapViewRef.value.showTemporaryLocation(coordinates);
+    }
   }
 };
 
@@ -97,8 +102,20 @@ const handleDisableLocationSelection = (): void => {
   locationSelection.disable();
 };
 
+const handleClearLocation = (): void => {
+  // Clear the temporary marker when location is cleared in the form
+  if (mapViewRef.value) {
+    mapViewRef.value.clearTemporaryLocation();
+  }
+};
+
 const handleAddPoint = (pointData: PointFormData): void => {
   const newFeature = addFeature(pointData);
+
+  // Clear temporary marker after adding the point
+  if (mapViewRef.value) {
+    mapViewRef.value.clearTemporaryLocation();
+  }
 
   // Switch to map view to show the new point
   switchView('map');

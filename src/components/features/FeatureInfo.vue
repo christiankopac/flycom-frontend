@@ -2,6 +2,7 @@
   <div
     v-if="feature"
     class="feature-info"
+    :style="positionStyle"
   >
     <div class="feature-info-header">
       <h3>Feature Information</h3>
@@ -35,15 +36,72 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import InfoRow from '../ui/InfoRow.vue';
 import CloseButton from '../ui/CloseButton.vue';
 import type { GeoJSONFeature } from '../../types/geojson';
 
 interface Props {
   feature: GeoJSONFeature | null;
+  position?: { x: number; y: number } | null;
+  containerWidth?: number;
+  containerHeight?: number;
 }
 
-defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  position: null,
+  containerWidth: 0,
+  containerHeight: 0,
+});
+
+const positionStyle = computed(() => {
+  if (!props.position) {
+    // Default position: top-right
+    return {
+      top: 'var(--spacing-2xl)',
+      right: 'var(--spacing-2xl)',
+      left: 'auto',
+      bottom: 'auto',
+    };
+  }
+
+  // Position relative to the feature on the map
+  // Offset to the right and slightly below the point
+  const offsetX = 20;
+  const offsetY = 20;
+  
+  // Estimate panel dimensions (300px min-width + padding)
+  const panelWidth = 300;
+  const panelHeight = 200; // Approximate height
+  
+  // Use container dimensions if available, otherwise fallback to window
+  const containerW = props.containerWidth || (typeof window !== 'undefined' ? window.innerWidth : 1200);
+  const containerH = props.containerHeight || (typeof window !== 'undefined' ? window.innerHeight : 800);
+  
+  let left = props.position.x + offsetX;
+  let top = props.position.y + offsetY;
+  
+  // Adjust if panel would go off the right edge
+  if (left + panelWidth > containerW - 20) {
+    left = props.position.x - panelWidth - offsetX; // Position to the left instead
+  }
+  
+  // Adjust if panel would go off the bottom edge
+  if (top + panelHeight > containerH - 20) {
+    top = props.position.y - panelHeight - offsetY; // Position above instead
+  }
+  
+  // Ensure panel doesn't go off the left or top edges
+  left = Math.max(20, left);
+  top = Math.max(20, top);
+
+  return {
+    left: `${left}px`,
+    top: `${top}px`,
+    right: 'auto',
+    bottom: 'auto',
+  };
+});
 
 defineEmits<{
   close: [];
@@ -53,13 +111,12 @@ defineEmits<{
 <style scoped>
 .feature-info {
   position: absolute;
-  top: var(--spacing-2xl);
-  right: var(--spacing-2xl);
   background: var(--color-white);
   border: var(--border-width-medium) solid var(--color-black);
   border-radius: var(--border-radius-none);
   min-width: 300px;
   z-index: 1000;
+  max-width: calc(100% - var(--spacing-2xl) * 2);
 }
 
 .feature-info-header {
@@ -68,8 +125,9 @@ defineEmits<{
   align-items: center;
   padding: var(--spacing-lg) var(--spacing-xl);
   border-bottom: var(--border-width-medium) solid var(--color-black);
-  background: var(--color-black);
-  color: var(--color-white);
+  background-color: var(--color-background-light);
+
+  color: var(--color-black);
 }
 
 .feature-info-header h3 {
@@ -80,5 +138,15 @@ defineEmits<{
 
 .feature-info-content {
   padding: var(--spacing-xl);
+}
+
+.feature-info-header :deep(.close-btn) {
+  border-color: var(--color-black);
+  color: var(--color-black);
+}
+
+.feature-info-header :deep(.close-btn:hover) {
+  background: var(--color-black);
+  color: var(--color-white);
 }
 </style>

@@ -107,9 +107,12 @@ const emit = defineEmits<{
   submit: [data: PointFormData];
   enableLocationSelection: [];
   disableLocationSelection: [];
+  clearLocation: [];
 }>();
 
-const maxNameLength = 100;
+const maxNameLength = 255;
+const MIN_ALTITUDE = -500; // Dead Sea is about -430m, so -500m is a safe lower bound
+const MAX_ALTITUDE = 30000; // Stratosphere/upper atmosphere limit for practical purposes
 
 interface FormData {
   name: string;
@@ -153,7 +156,14 @@ const validateAltitude = (): void => {
   } else if (isNaN(Number(formData.value.altitude))) {
     errors.value.altitude = 'Altitude must be a valid number';
   } else {
-    errors.value.altitude = '';
+    const altitude = Number(formData.value.altitude);
+    if (altitude < MIN_ALTITUDE) {
+      errors.value.altitude = `Altitude must be at least ${MIN_ALTITUDE}m (lowest point on Earth is ~-430m)`;
+    } else if (altitude > MAX_ALTITUDE) {
+      errors.value.altitude = `Altitude must be at most ${MAX_ALTITUDE}m (stratosphere limit)`;
+    } else {
+      errors.value.altitude = '';
+    }
   }
 };
 
@@ -170,10 +180,13 @@ const isFormValid = computed(() => {
     formData.value.name &&
     formData.value.name.trim() !== '' &&
     formData.value.name.length <= maxNameLength;
+  const altitudeValue = formData.value.altitude;
   const altitudeValid =
-    formData.value.altitude !== null &&
-    formData.value.altitude !== undefined &&
-    !isNaN(formData.value.altitude);
+    altitudeValue !== null &&
+    altitudeValue !== undefined &&
+    !isNaN(Number(altitudeValue)) &&
+    Number(altitudeValue) >= MIN_ALTITUDE &&
+    Number(altitudeValue) <= MAX_ALTITUDE;
   const locationValid = formData.value.coordinates !== null;
 
   return (
@@ -222,7 +235,9 @@ const enableLocationSelection = (): void => {
 const clearLocation = (): void => {
   formData.value.coordinates = null;
   isSelectingLocation.value = false;
+  validateLocation();
   emit('disableLocationSelection');
+  emit('clearLocation');
 };
 
 const handleSubmit = (): void => {

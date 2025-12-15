@@ -115,4 +115,15 @@ defineEmits<{
 .table-row.selected {
   background-color: var(--color-background-selected);
 }
+
+.features-table td :deep(.btn.primary) {
+  background: var(--color-background-lighter);
+  color: var(--color-black);
+  border-color: var(--color-black);
+}
+
+.features-table td :deep(.btn.primary:hover:not(:disabled)) {
+  background: var(--color-black);
+  color: var(--color-white);
+}
 </style>
