@@ -5,29 +5,29 @@
     :style="positionStyle"
   >
     <div class="feature-info-header">
-      <h3>Feature Information</h3>
+      <h3>{{ $t('feature.information') }}</h3>
       <CloseButton @close="$emit('close')" />
     </div>
     <div class="feature-info-content">
-      <InfoRow label="Name">
-        {{ feature.properties.name || 'N/A' }}
+      <InfoRow :label="$t('feature.name')">
+        {{ feature.properties.name || $t('feature.notAvailable') }}
       </InfoRow>
-      <InfoRow label="Type">
+      <InfoRow :label="$t('feature.type')">
         {{ feature.geometry.type }}
       </InfoRow>
-      <InfoRow label="Height/Altitude">
-        {{ feature.properties.height || feature.properties.altitude || 'N/A' }} m
+      <InfoRow :label="$t('feature.heightAltitude')">
+        {{ feature.properties.height || feature.properties.altitude || $t('feature.notAvailable') }} m
       </InfoRow>
       <InfoRow
         v-if="feature.geometry.type === 'Point'"
-        label="Coordinates"
+        :label="$t('feature.coordinates')"
       >
         {{ feature.geometry.coordinates[0].toFixed(6) }},
         {{ feature.geometry.coordinates[1].toFixed(6) }}
       </InfoRow>
       <InfoRow
         v-if="feature.geometry.type === 'Polygon'"
-        label="Vertices"
+        :label="$t('feature.vertices')"
       >
         {{ feature.geometry.coordinates[0].length - 1 }}
       </InfoRow>
@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import InfoRow from '../ui/InfoRow.vue';
 import CloseButton from '../ui/CloseButton.vue';
 import type { GeoJSONFeature } from '../../types/geojson';
@@ -53,6 +53,10 @@ const props = withDefaults(defineProps<Props>(), {
   containerWidth: 0,
   containerHeight: 0,
 });
+
+const emit = defineEmits<{
+  close: [];
+}>();
 
 const positionStyle = computed(() => {
   if (!props.position) {
@@ -103,9 +107,26 @@ const positionStyle = computed(() => {
   };
 });
 
-defineEmits<{
-  close: [];
-}>();
+// Handle ESC key to close the popup
+const handleKeyDown = (event: KeyboardEvent): void => {
+  if (event.key === 'Escape' && props.feature) {
+    emit('close');
+  }
+};
+
+// Add keyboard listener when feature is shown, remove when hidden
+watch(() => props.feature, (feature) => {
+  if (feature) {
+    window.addEventListener('keydown', handleKeyDown);
+  } else {
+    window.removeEventListener('keydown', handleKeyDown);
+  }
+}, { immediate: true });
+
+// Cleanup on unmount
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown);
+});
 </script>
 
 <style scoped>
