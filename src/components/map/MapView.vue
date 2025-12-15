@@ -46,8 +46,7 @@ const emit = defineEmits<{
 }>();
 
 const mapViewerRef: Ref<InstanceType<typeof MapViewer> | null> = ref(null);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mapWrapperRef = ref<any>(null);
+const mapWrapperRef = ref<HTMLElement | null>(null);
 const featureInfoPosition = ref<{ x: number; y: number } | null>(null);
 
 const containerWidth = computed(() => mapWrapperRef.value?.clientWidth ?? 0);
@@ -77,13 +76,13 @@ watch(() => props.selectedFeature, updateFeatureInfoPosition, { immediate: true 
 let viewChangeHandler: (() => void) | null = null;
 watch(
   () => mapViewerRef.value?.map,
-  (map) => {
-    // Remove old listener
-    if (viewChangeHandler && mapViewerRef.value?.map) {
-      mapViewerRef.value.map.getView().un('change', viewChangeHandler);
+  (map, oldMap) => {
+    // Remove old listener from the old map
+    if (viewChangeHandler && oldMap) {
+      oldMap.getView().un('change', viewChangeHandler);
     }
 
-    // Add new listener
+    // Add new listener to the new map
     if (map) {
       viewChangeHandler = updateFeatureInfoPosition;
       map.getView().on('change', viewChangeHandler);

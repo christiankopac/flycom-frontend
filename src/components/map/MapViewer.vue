@@ -1,7 +1,7 @@
 <template>
   <div class="map-wrapper">
     <div
-      id="map"
+      ref="mapContainerRef"
       class="map-container"
     />
     <div class="map-controls">
@@ -17,9 +17,10 @@
 </template>
 
 <script setup lang="ts">
-import { watch, onMounted, nextTick } from 'vue';
+import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { toLonLat } from 'ol/proj';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
+import type Map from 'ol/Map';
 import { useMap } from '../../composables/useMap';
 import type { GeoJSONFeature } from '../../types/geojson';
 import Button from '../ui/Button.vue';
@@ -39,6 +40,8 @@ const props = withDefaults(defineProps<Props>(), {
   selectedFeature: null,
 });
 
+const mapContainerRef = ref<globalThis.HTMLElement | null>(null);
+
 const {
   map,
   loadFeatures,
@@ -51,7 +54,7 @@ const {
   setSelectedFeatureId,
   getFeaturePixelPosition,
   resetView,
-} = useMap('map');
+} = useMap(mapContainerRef);
 
 let currentClickHandler: ((event: MapBrowserEvent<UIEvent>) => void) | null = null;
 
@@ -90,7 +93,12 @@ onMounted(async () => {
   // Load features when map is ready
   if (map.value && props.features.length > 0) {
     loadFeatures(props.features);
-    setTimeout(() => fitToFeatures(), 100);
+    // Wait for map to render before fitting
+    map.value.once('rendercomplete', () => {
+      fitToFeatures();
+    });
+    // Fallback: trigger render if not already rendered
+    map.value.render();
   }
 
   // Setup click handlers
@@ -147,6 +155,29 @@ watch(
   }
 );
 
+// Cleanup: explicitly unregister click handler on unmount
+onUnmounted(() => {
+  if (map.value && currentClickHandler) {
+    map.value.un('singleclick', currentClickHandler);
+    currentClickHandler = null;
+  }
+});
+
+// Helper to wait for map to be ready and execute a callback
+const whenMapReady = (callback: (map: Map) => void): void => {
+  if (map.value) {
+    callback(map.value);
+  } else {
+    // Wait for map to be available
+    const unwatch = watch(map, (m) => {
+      if (m) {
+        callback(m);
+        unwatch();
+      }
+    });
+  }
+};
+
 // Expose methods
 defineExpose({
   map,
@@ -159,6 +190,7 @@ defineExpose({
   clearTemporaryLocation,
   getFeaturePixelPosition,
   resetView,
+  whenMapReady,
 });
 </script>
 

@@ -37,7 +37,7 @@ import CloseButton from './CloseButton.vue';
 
 interface Props {
   modelValue: boolean;
-  title?: '';
+  title?: string;
   size?: 'sm' | 'md' | 'lg';
   showClose?: boolean;
   closeOnOverlay?: boolean;

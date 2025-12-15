@@ -12,11 +12,13 @@ export type GeoJSONGeometry = GeoJSONPoint | GeoJSONPolygon;
 
 export interface GeoJSONFeature {
   type: 'Feature';
-  id?: string;
+  id: string; // Required - used for table keys, selection, etc.
   properties: {
     name?: string;
     height?: number;
     altitude?: number;
+    // Note: type in properties is redundant with geometry.type
+    // Consider removing or using a discriminator like FeatureKind
     type?: string;
     [key: string]: unknown;
   };

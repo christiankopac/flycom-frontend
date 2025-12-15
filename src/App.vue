@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, type Ref } from 'vue';
+import { ref, nextTick, type Ref } from 'vue';
 import { addIcons } from 'oh-vue-icons';
 import { CoMap, PxTable } from 'oh-vue-icons/icons';
 import AppHeader from './components/layout/AppHeader.vue';
@@ -109,7 +109,7 @@ const handleClearLocation = (): void => {
   }
 };
 
-const handleAddPoint = (pointData: PointFormData): void => {
+const handleAddPoint = async (pointData: PointFormData): Promise<void> => {
   const newFeature = addFeature(pointData);
 
   // Clear temporary marker after adding the point
@@ -120,10 +120,22 @@ const handleAddPoint = (pointData: PointFormData): void => {
   // Switch to map view to show the new point
   switchView('map');
 
-  // Select the new feature after a short delay to ensure map is updated
-  setTimeout(() => {
+  // Wait for next tick and map to be ready before selecting
+  await nextTick();
+  const mapViewer = mapViewRef.value?.mapViewerRef;
+  if (mapViewer && 'whenMapReady' in mapViewer && typeof mapViewer.whenMapReady === 'function') {
+    mapViewer.whenMapReady((map) => {
+      // Wait for map to render the new feature
+      map.once('rendercomplete', () => {
+        selectFeature(newFeature);
+      });
+      // Trigger render if needed
+      map.render();
+    });
+  } else {
+    // Fallback: select immediately if map not available
     selectFeature(newFeature);
-  }, 200);
+  }
 };
 </script>
 

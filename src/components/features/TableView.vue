@@ -20,7 +20,7 @@
         >
           <td>{{ feature.properties.name || $t('feature.notAvailable') }}</td>
           <td>
-            <Badge :variant="feature.geometry.type.toLowerCase() as 'point' | 'polygon'">
+            <Badge :variant="toBadgeVariant(feature.geometry)">
               {{ feature.geometry.type }}
             </Badge>
           </td>
@@ -62,6 +62,7 @@ import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
 import type { GeoJSONFeature } from '../../types/geojson';
+import { toBadgeVariant } from '../../utils/badgeUtils';
 
 interface Props {
   features: GeoJSONFeature[];

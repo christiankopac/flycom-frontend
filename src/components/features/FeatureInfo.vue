@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="feature"
+    ref="featureInfoRef"
     class="feature-info"
     :style="positionStyle"
   >
@@ -16,9 +17,7 @@
         {{ feature.geometry.type }}
       </InfoRow>
       <InfoRow :label="$t('feature.heightAltitude')">
-        {{
-          feature.properties.height || feature.properties.altitude || $t('feature.notAvailable')
-        }}
+        {{ feature.properties.height || feature.properties.altitude || $t('feature.notAvailable') }}
         m
       </InfoRow>
       <InfoRow
@@ -39,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onUnmounted, watch, ref, nextTick } from 'vue';
 import InfoRow from '../ui/InfoRow.vue';
 import CloseButton from '../ui/CloseButton.vue';
 import type { GeoJSONFeature } from '../../types/geojson';
@@ -61,6 +60,27 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+const featureInfoRef = ref<HTMLElement | null>(null);
+const panelDimensions = ref({ width: 300, height: 200 });
+
+// Measure panel dimensions when feature changes
+watch(
+  () => props.feature,
+  async () => {
+    if (props.feature) {
+      await nextTick();
+      if (featureInfoRef.value) {
+        const rect = featureInfoRef.value.getBoundingClientRect();
+        panelDimensions.value = {
+          width: rect.width,
+          height: rect.height,
+        };
+      }
+    }
+  },
+  { immediate: true }
+);
+
 const positionStyle = computed(() => {
   if (!props.position) {
     // Default position: top-right
@@ -77,9 +97,9 @@ const positionStyle = computed(() => {
   const offsetX = 20;
   const offsetY = 20;
 
-  // Estimate panel dimensions (300px min-width + padding)
-  const panelWidth = 300;
-  const panelHeight = 200; // Approximate height
+  // Use actual measured panel dimensions
+  const panelWidth = panelDimensions.value.width;
+  const panelHeight = panelDimensions.value.height;
 
   // Use container dimensions if available, otherwise fallback to window
   const containerW =

@@ -18,12 +18,46 @@ const parseSampleFeatures = (): GeoJSONFeature[] => {
   }
 };
 
-// Load features from localStorage
+interface StorageEnvelope {
+  version: number;
+  features: GeoJSONFeature[];
+}
+
+const STORAGE_VERSION = 1;
+
+// Normalize feature to ensure it has an ID
+const normalizeFeature = (feature: GeoJSONFeature, fallbackId: string): GeoJSONFeature => {
+  if (!feature.id) {
+    return { ...feature, id: fallbackId };
+  }
+  return feature;
+};
+
+// Load features from localStorage with versioning
 const loadFromStorage = (): GeoJSONFeature[] => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      return JSON.parse(stored) as GeoJSONFeature[];
+      const parsed = JSON.parse(stored);
+      let features: GeoJSONFeature[] = [];
+
+      // Check if it's the new versioned format
+      if (parsed && typeof parsed === 'object' && 'version' in parsed) {
+        const envelope = parsed as StorageEnvelope;
+        // Handle version migration if needed in the future
+        if (envelope.version === STORAGE_VERSION && Array.isArray(envelope.features)) {
+          features = envelope.features;
+        }
+        // If version mismatch, return empty array (could implement migration here)
+      } else if (Array.isArray(parsed)) {
+        // Legacy format (no version) - try to parse as array directly
+        features = parsed;
+      }
+
+      // Normalize all features to ensure they have IDs
+      return features.map((feature, index) =>
+        normalizeFeature(feature, `user-feature-${Date.now()}-${index}`)
+      );
     }
   } catch (error) {
     // eslint-disable-next-line no-console
@@ -32,10 +66,14 @@ const loadFromStorage = (): GeoJSONFeature[] => {
   return [];
 };
 
-// Save features to localStorage
+// Save features to localStorage with versioning
 const saveToStorage = (userFeatures: GeoJSONFeature[]): void => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(userFeatures));
+    const envelope: StorageEnvelope = {
+      version: STORAGE_VERSION,
+      features: userFeatures,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Error saving features to localStorage:', error);
@@ -50,10 +88,7 @@ export function useFeatures() {
   // Load initial features from GeoJSON
   const loadInitialFeatures = (): GeoJSONFeature[] => {
     const sampleFeatures = parseSampleFeatures();
-    return sampleFeatures.map((feature, index) => ({
-      ...feature,
-      id: `feature-${index}`,
-    }));
+    return sampleFeatures.map((feature, index) => normalizeFeature(feature, `feature-${index}`));
   };
 
   // Load all features (initial + user-created)

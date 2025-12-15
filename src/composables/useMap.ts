@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue';
+import { ref, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import Map from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/Tile';
@@ -16,7 +16,7 @@ import type MapBrowserEvent from 'ol/MapBrowserEvent';
 import type { GeoJSONFeature } from '../types/geojson';
 import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, getCenterFromExtent } from '../utils/mapUtils';
 
-export function useMap(mapContainerId: string) {
+export function useMap(mapContainerElement: string | HTMLElement | Ref<HTMLElement | null>) {
   const map: Ref<Map | null> = ref(null);
   const vectorSource: Ref<VectorSource<Feature<Geometry>> | null> = ref(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,7 +30,75 @@ export function useMap(mapContainerId: string) {
   const pointerMoveHandler: Ref<((event: MapBrowserEvent<UIEvent>) => void) | null> = ref(null);
   const selectedFeatureId: Ref<string | number | null> = ref(null);
 
-  onMounted(() => {
+  // Resolve the actual container element
+  const getContainerElement = (): string | HTMLElement | null => {
+    if (typeof mapContainerElement === 'string') {
+      return mapContainerElement;
+    }
+    if (mapContainerElement instanceof HTMLElement) {
+      return mapContainerElement;
+    }
+    // It's a ref
+    return mapContainerElement.value;
+  };
+
+  // Style cache to reduce GC pressure
+  type StyleCacheKey = `${string}-${boolean}`; // geometryType-selected
+  // Use global Map to avoid conflict with OpenLayers Map
+  const styleCache = new globalThis.Map<StyleCacheKey, Style>();
+
+  const getCachedStyle = (geometryType: string, isSelected: boolean, label: string): Style => {
+    const cacheKey: StyleCacheKey = `${geometryType}-${isSelected}`;
+    let cachedStyle = styleCache.get(cacheKey);
+
+    if (!cachedStyle) {
+      if (geometryType === 'Point') {
+        cachedStyle = new Style({
+          image: new Circle({
+            radius: isSelected ? 12 : 8,
+            fill: new Fill({ color: isSelected ? 'rgba(255, 255, 255, 0.3)' : '#000000' }),
+            stroke: new Stroke({
+              color: isSelected ? '#ffffff' : '#ffffff',
+              width: isSelected ? 3 : 2,
+            }),
+          }),
+          text: new Text({
+            text: label,
+            offsetY: isSelected ? -18 : -15,
+            fill: new Fill({ color: '#000000' }),
+            stroke: new Stroke({ color: '#ffffff', width: 3 }),
+          }),
+        });
+      } else {
+        // Polygon style
+        cachedStyle = new Style({
+          fill: new Fill({
+            color: isSelected ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.2)',
+          }),
+          stroke: new Stroke({
+            color: isSelected ? 'rgba(255, 255, 255, 0.7)' : '#000000',
+            width: isSelected ? 3 : 2,
+          }),
+          text: new Text({
+            text: label,
+            fill: new Fill({ color: '#000000' }),
+            stroke: new Stroke({ color: '#ffffff', width: 3 }),
+          }),
+        });
+      }
+      styleCache.set(cacheKey, cachedStyle);
+    } else {
+      // Update label text if it changed (text is mutable)
+      const textStyle = cachedStyle.getText();
+      if (textStyle) {
+        textStyle.setText(label);
+      }
+    }
+
+    return cachedStyle;
+  };
+
+  const initializeMap = (containerElement: string | HTMLElement): void => {
     // Create vector source for features
     const source = new VectorSource<Feature<Geometry>>();
     vectorSource.value = source;
@@ -54,40 +122,8 @@ export function useMap(mapContainerId: string) {
         const isSelected =
           selectedFeatureId.value !== null && featureId === selectedFeatureId.value;
 
-        if (featureType === 'Point') {
-          return new Style({
-            image: new Circle({
-              radius: isSelected ? 12 : 8,
-              fill: new Fill({ color: isSelected ? 'rgba(255, 255, 255, 0.3)' : '#000000' }),
-              stroke: new Stroke({
-                color: isSelected ? '#ffffff' : '#ffffff',
-                width: isSelected ? 3 : 2,
-              }),
-            }),
-            text: new Text({
-              text: (props.name as string) || '',
-              offsetY: isSelected ? -18 : -15,
-              fill: new Fill({ color: '#000000' }),
-              stroke: new Stroke({ color: '#ffffff', width: 3 }),
-            }),
-          });
-        } else {
-          // Polygon style
-          return new Style({
-            fill: new Fill({
-              color: isSelected ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.2)',
-            }),
-            stroke: new Stroke({
-              color: isSelected ? 'rgba(255, 255, 255, 0.7)' : '#000000',
-              width: isSelected ? 3 : 2,
-            }),
-            text: new Text({
-              text: (props.name as string) || '',
-              fill: new Fill({ color: '#000000' }),
-              stroke: new Stroke({ color: '#ffffff', width: 3 }),
-            }),
-          });
-        }
+        const label = (props.name as string) || '';
+        return getCachedStyle(featureType, isSelected, label);
       },
     });
     vectorLayer.value = layer;
@@ -109,7 +145,7 @@ export function useMap(mapContainerId: string) {
 
     // Create map
     map.value = new Map({
-      target: mapContainerId,
+      target: containerElement,
       layers: [
         new TileLayer({
           source: new OSM({
@@ -125,6 +161,33 @@ export function useMap(mapContainerId: string) {
       }),
       controls: [], // Remove all default controls including attribution
     });
+  };
+
+  onMounted(() => {
+    // Wait for container element to be available if it's a ref
+    const containerElement = getContainerElement();
+    if (!containerElement) {
+      // If ref is not ready, watch for it
+      if (
+        typeof mapContainerElement !== 'string' &&
+        !(mapContainerElement instanceof HTMLElement)
+      ) {
+        const unwatch = watch(
+          () => mapContainerElement.value,
+          (element) => {
+            if (element) {
+              initializeMap(element);
+              unwatch();
+            }
+          },
+          { immediate: true }
+        );
+        return;
+      }
+      return;
+    }
+
+    initializeMap(containerElement);
   });
 
   onUnmounted(() => {
@@ -218,14 +281,28 @@ export function useMap(mapContainerId: string) {
   const enableLocationSelection = (callback: (coordinates: [number, number]) => void): void => {
     if (!map.value || !tempLocationSource.value) return;
 
-    // Show temporary marker on pointer move
+    // Create a single feature that will be reused
+    const tempFeature = new Feature(new Point([0, 0]));
+    tempLocationSource.value.addFeature(tempFeature);
+
+    let rafId: number | null = null;
+
+    // Show temporary marker on pointer move (throttled with requestAnimationFrame)
     const pointerHandler = (event: MapBrowserEvent<UIEvent>) => {
-      if (!tempLocationSource.value) return;
-      const coordinate = event.coordinate;
-      const point = new Point(coordinate);
-      const feature = new Feature(point);
-      tempLocationSource.value.clear();
-      tempLocationSource.value.addFeature(feature);
+      if (!tempLocationSource.value || !tempFeature) return;
+
+      // Cancel previous animation frame if pending
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+
+      rafId = requestAnimationFrame(() => {
+        const geometry = tempFeature.getGeometry();
+        if (geometry && geometry instanceof Point) {
+          geometry.setCoordinates(event.coordinate);
+        }
+        rafId = null;
+      });
     };
 
     // Handle click to select location
@@ -233,12 +310,12 @@ export function useMap(mapContainerId: string) {
       const lonLat = toLonLat(event.coordinate) as [number, number];
       clickCoordinate.value = lonLat;
       callback(lonLat);
-      // Keep the marker at the clicked location
-      if (tempLocationSource.value) {
-        const point = new Point(event.coordinate);
-        const feature = new Feature(point);
-        tempLocationSource.value.clear();
-        tempLocationSource.value.addFeature(feature);
+      // Update the marker at the clicked location
+      if (tempFeature) {
+        const geometry = tempFeature.getGeometry();
+        if (geometry && geometry instanceof Point) {
+          geometry.setCoordinates(event.coordinate);
+        }
       }
     };
 

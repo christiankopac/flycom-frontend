@@ -30,6 +30,8 @@ export default tseslint.config(
         console: 'readonly',
         window: 'readonly',
         document: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLInputElement: 'readonly',
       },
     },
     rules: {

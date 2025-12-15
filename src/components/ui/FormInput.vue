@@ -11,7 +11,7 @@
       :placeholder="placeholder"
       :required="required"
       :step="step"
-      @input="$emit('update:modelValue', $event.target.value)"
+      @input="handleInput"
       @blur="$emit('blur', $event)"
     >
   </div>
@@ -37,10 +37,22 @@ const props = withDefaults(defineProps<Props>(), {
   step: undefined,
 });
 
-defineEmits<{
+const emit = defineEmits<{
   'update:modelValue': [value: string | number];
   blur: [event: FocusEvent];
 }>();
+
+const handleInput = (event: Event): void => {
+  const target = event.target as HTMLInputElement;
+  const value = target.value;
+  // If the input type is number and modelValue was a number, emit as number
+  if (props.type === 'number' && typeof props.modelValue === 'number') {
+    const numValue = value === '' ? NaN : Number(value);
+    emit('update:modelValue', isNaN(numValue) ? 0 : numValue);
+  } else {
+    emit('update:modelValue', value);
+  }
+};
 </script>
 
 <style scoped>
