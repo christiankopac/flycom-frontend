@@ -1,0 +1,49 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Monitoring Point A",
+        "height": 430,
+        "type": "Point"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.951, 46.369]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Monitoring Point B",
+        "height": 1420,
+        "type": "Point"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.942, 46.381]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Area of Interest",
+        "height": 1350,
+        "type": "Polygon"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.948, 46.376],
+            [13.951, 46.376],
+            [13.951, 46.379],
+            [13.948, 46.379],
+            [13.948, 46.376]
+          ]
+        ]
+      }
+    }
+  ]
+}
