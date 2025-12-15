@@ -1,0 +1,365 @@
+<template>
+  <div class="point-form">
+    <h3>Add New Point</h3>
+    <form @submit.prevent="handleSubmit">
+      <div class="form-group">
+        <label for="name">Name *</label>
+        <input
+          id="name"
+          v-model="formData.name"
+          type="text"
+          required
+          :maxlength="maxNameLength"
+          placeholder="Enter point name"
+          :class="{ error: errors.name }"
+          @blur="validateName"
+        >
+        <span
+          v-if="errors.name"
+          class="error-message"
+        >{{ errors.name }}</span>
+      </div>
+      <div class="form-group">
+        <label for="altitude">Altitude (m) *</label>
+        <input
+          id="altitude"
+          v-model.number="formData.altitude"
+          type="number"
+          required
+          step="0.1"
+          placeholder="Enter altitude"
+          :class="{ error: errors.altitude }"
+          @blur="validateAltitude"
+        >
+        <span
+          v-if="errors.altitude"
+          class="error-message"
+        >{{ errors.altitude }}</span>
+      </div>
+      <div class="form-group">
+        <label>Location *</label>
+        <div class="location-selector">
+          <Button
+            type="button"
+            :active="isSelectingLocation"
+            :class="{ error: errors.location }"
+            variant="secondary"
+            class="location-btn"
+            @click="enableLocationSelection"
+          >
+            {{ isSelectingLocation ? 'Click on map to select location' : 'Select Location on Map' }}
+          </Button>
+          <div
+            v-if="formData.coordinates"
+            class="coordinates-display"
+          >
+            <span>Selected: {{ formData.coordinates[0].toFixed(6) }},
+              {{ formData.coordinates[1].toFixed(6) }}</span>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              @click="clearLocation"
+            >
+              Clear
+            </Button>
+          </div>
+          <span
+            v-if="errors.location"
+            class="error-message"
+          >{{ errors.location }}</span>
+        </div>
+      </div>
+      <div class="form-actions">
+        <Button
+          type="submit"
+          :disabled="!isFormValid"
+          variant="primary"
+        >
+          Add Point
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          @click="resetForm"
+        >
+          Reset
+        </Button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue';
+import Button from '../ui/Button.vue';
+import type { PointFormData } from '../../types/geojson';
+
+interface Props {
+  onLocationSelect?: ((coordinates: [number, number]) => void) | null;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  onLocationSelect: null,
+});
+
+const emit = defineEmits<{
+  submit: [data: PointFormData];
+  enableLocationSelection: [];
+  disableLocationSelection: [];
+}>();
+
+const maxNameLength = 100;
+
+interface FormData {
+  name: string;
+  altitude: number | null;
+  coordinates: [number, number] | null;
+}
+
+interface FormErrors {
+  name: string;
+  altitude: string;
+  location: string;
+}
+
+const formData = ref<FormData>({
+  name: '',
+  altitude: null,
+  coordinates: null,
+});
+
+const errors = ref<FormErrors>({
+  name: '',
+  altitude: '',
+  location: '',
+});
+
+const isSelectingLocation = ref(false);
+
+const validateName = (): void => {
+  if (!formData.value.name || formData.value.name.trim() === '') {
+    errors.value.name = 'Name is required';
+  } else if (formData.value.name.length > maxNameLength) {
+    errors.value.name = `Name must be no more than ${maxNameLength} characters`;
+  } else {
+    errors.value.name = '';
+  }
+};
+
+const validateAltitude = (): void => {
+  if (formData.value.altitude === null || formData.value.altitude === undefined) {
+    errors.value.altitude = 'Altitude is required';
+  } else if (isNaN(Number(formData.value.altitude))) {
+    errors.value.altitude = 'Altitude must be a valid number';
+  } else {
+    errors.value.altitude = '';
+  }
+};
+
+const validateLocation = (): void => {
+  if (formData.value.coordinates === null) {
+    errors.value.location = 'Location is required';
+  } else {
+    errors.value.location = '';
+  }
+};
+
+const isFormValid = computed(() => {
+  const nameValid =
+    formData.value.name &&
+    formData.value.name.trim() !== '' &&
+    formData.value.name.length <= maxNameLength;
+  const altitudeValid =
+    formData.value.altitude !== null &&
+    formData.value.altitude !== undefined &&
+    !isNaN(formData.value.altitude);
+  const locationValid = formData.value.coordinates !== null;
+
+  return (
+    nameValid &&
+    altitudeValid &&
+    locationValid &&
+    !errors.value.name &&
+    !errors.value.altitude &&
+    !errors.value.location
+  );
+});
+
+// Watch for changes to validate in real-time
+watch(
+  () => formData.value.name,
+  () => {
+    if (errors.value.name) {
+      validateName();
+    }
+  }
+);
+
+watch(
+  () => formData.value.altitude,
+  () => {
+    if (errors.value.altitude) {
+      validateAltitude();
+    }
+  }
+);
+
+watch(
+  () => formData.value.coordinates,
+  () => {
+    if (errors.value.location) {
+      validateLocation();
+    }
+  }
+);
+
+const enableLocationSelection = (): void => {
+  isSelectingLocation.value = true;
+  emit('enableLocationSelection');
+};
+
+const clearLocation = (): void => {
+  formData.value.coordinates = null;
+  isSelectingLocation.value = false;
+  emit('disableLocationSelection');
+};
+
+const handleSubmit = (): void => {
+  // Validate all fields before submit
+  validateName();
+  validateAltitude();
+  validateLocation();
+
+  if (isFormValid.value && formData.value.coordinates && formData.value.altitude !== null) {
+    emit('submit', {
+      name: formData.value.name.trim(),
+      altitude: formData.value.altitude,
+      coordinates: formData.value.coordinates,
+    });
+    resetForm();
+  }
+};
+
+const resetForm = (): void => {
+  formData.value = {
+    name: '',
+    altitude: null,
+    coordinates: null,
+  };
+  errors.value = {
+    name: '',
+    altitude: '',
+    location: '',
+  };
+  isSelectingLocation.value = false;
+  emit('disableLocationSelection');
+};
+
+// Handle location selection from map
+const setLocation = (coordinates: [number, number]): void => {
+  formData.value.coordinates = coordinates;
+  isSelectingLocation.value = false;
+  validateLocation();
+  emit('disableLocationSelection');
+};
+
+// Expose method for parent to call
+defineExpose({
+  setLocation,
+});
+</script>
+
+<style scoped>
+.point-form {
+  background: var(--color-white);
+  border: var(--border-width-thin) solid var(--color-black);
+  border-radius: var(--border-radius-none);
+  padding: var(--spacing-2xl);
+  margin-bottom: var(--spacing-2xl);
+}
+
+.point-form h3 {
+  margin: 0 0 var(--spacing-2xl) 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.form-group {
+  margin-bottom: var(--spacing-xl);
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: var(--spacing-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+}
+
+.form-group input {
+  width: 100%;
+  padding: var(--spacing-md) var(--spacing-lg);
+  border: var(--border-width-thin) solid var(--color-black);
+  border-radius: var(--border-radius-none);
+  font-size: var(--font-size-base);
+  box-sizing: border-box;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: var(--color-black);
+  background: var(--color-background-lighter);
+}
+
+.form-group input.error {
+  border-color: var(--color-black);
+  background: var(--color-error-background);
+}
+
+.form-group input.error:focus {
+  border-color: var(--color-black);
+  background: var(--color-error-background);
+}
+
+.error-message {
+  display: block;
+  color: var(--color-black);
+  font-size: var(--font-size-xs);
+  margin-top: var(--spacing-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.location-selector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.location-btn.error {
+  border-color: var(--color-error);
+}
+
+.coordinates-display {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--color-background-lighter);
+  border: var(--border-width-thin) solid var(--color-black);
+  border-radius: var(--border-radius-none);
+  font-size: var(--font-size-sm);
+  color: var(--color-black);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--spacing-lg);
+  margin-top: var(--spacing-2xl);
+}
+
+.form-actions :deep(.btn) {
+  flex: 1;
+}
+</style>
