@@ -1,8 +1,19 @@
 <template>
-  <div
-    id="map"
-    class="map-container"
-  />
+  <div class="map-wrapper">
+    <div
+      id="map"
+      class="map-container"
+    />
+    <div class="map-controls">
+      <Button
+        variant="secondary"
+        size="sm"
+        @click="resetView"
+      >
+        Reset View
+      </Button>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -11,6 +22,7 @@ import { toLonLat } from 'ol/proj';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
 import { useMap } from '../../composables/useMap';
 import type { GeoJSONFeature } from '../../types/geojson';
+import Button from '../ui/Button.vue';
 
 interface Props {
   features: GeoJSONFeature[];
@@ -27,7 +39,7 @@ const props = withDefaults(defineProps<Props>(), {
   selectedFeature: null,
 });
 
-const { map, loadFeatures, addFeature, fitToFeatures, enableLocationSelection, disableLocationSelection, showTemporaryLocation, clearTemporaryLocation, setSelectedFeatureId, getFeaturePixelPosition } = useMap('map');
+const { map, loadFeatures, addFeature, fitToFeatures, enableLocationSelection, disableLocationSelection, showTemporaryLocation, clearTemporaryLocation, setSelectedFeatureId, getFeaturePixelPosition, resetView } = useMap('map');
 
 let currentClickHandler: ((event: MapBrowserEvent<UIEvent>) => void) | null = null;
 
@@ -134,15 +146,30 @@ defineExpose({
   showTemporaryLocation,
   clearTemporaryLocation,
   getFeaturePixelPosition,
+  resetView,
 });
 </script>
 
 <style scoped>
+.map-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 500px;
+}
+
 .map-container {
   width: 100%;
   height: 100%;
   min-height: 500px;
   border: var(--border-width-thin) solid var(--color-border-light);
   border-radius: var(--border-radius-sm);
+}
+
+.map-controls {
+  position: absolute;
+  top: var(--spacing-md);
+  right: var(--spacing-md);
+  z-index: 1000;
 }
 </style>

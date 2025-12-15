@@ -14,6 +14,7 @@ import type { Geometry } from 'ol/geom';
 import type { FeatureLike } from 'ol/Feature';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
 import type { GeoJSONFeature } from '../types/geojson';
+import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, getCenterFromExtent } from '../utils/mapUtils';
 
 export function useMap(mapContainerId: string) {
   const map: Ref<Map | null> = ref(null);
@@ -119,8 +120,8 @@ export function useMap(mapContainerId: string) {
         tempLayer,
       ],
       view: new View({
-        center: fromLonLat([13.95, 46.375]),
-        zoom: 12,
+        center: fromLonLat(DEFAULT_MAP_CENTER),
+        zoom: DEFAULT_MAP_ZOOM,
       }),
       controls: [], // Remove all default controls including attribution
     });
@@ -353,6 +354,35 @@ export function useMap(mapContainerId: string) {
     return { x: pixel[0], y: pixel[1] };
   };
 
+  // Reset view to initial position (calculated from features or default)
+  const resetView = (): void => {
+    if (!map.value) return;
+    const view = map.value.getView();
+
+    // Try to calculate center from features' extent
+    if (vectorSource.value) {
+      const extent = vectorSource.value.getExtent();
+      const firstCoord = extent?.[0];
+      if (extent && firstCoord !== undefined && !isNaN(firstCoord)) {
+        // Calculate center from features' extent
+        const center = getCenterFromExtent(extent);
+        view.animate({
+          center: fromLonLat(center),
+          zoom: DEFAULT_MAP_ZOOM,
+          duration: 500,
+        });
+        return;
+      }
+    }
+
+    // Fallback to default center if no features
+    view.animate({
+      center: fromLonLat(DEFAULT_MAP_CENTER),
+      zoom: DEFAULT_MAP_ZOOM,
+      duration: 500,
+    });
+  };
+
   return {
     map,
     vectorSource,
@@ -368,5 +398,6 @@ export function useMap(mapContainerId: string) {
     fitToFeatures,
     setSelectedFeatureId,
     getFeaturePixelPosition,
+    resetView,
   };
 }
