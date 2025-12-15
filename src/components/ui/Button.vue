@@ -97,6 +97,10 @@ defineEmits<{
   background: var(--color-background-light);
 }
 
+.btn.ghost.active {
+  font-weight: var(--font-weight-bold);
+}
+
 /* Sizes */
 .btn.sm {
   padding: var(--spacing-xs) var(--spacing-md);
